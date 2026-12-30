@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hospital Bulk Processor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">✚</span>
+      <div>
+        <h1>Hospital Bulk Processor</h1>
+        <p class="sub">CSV → Hospital Directory API, with live progress, resume &amp; rollback</p>
+      </div>
+    </div>
+    <div class="health" id="health"><span class="dot"></span><span id="health-text">Checking upstream…</span></div>
+  </header>
+
+  <main class="layout">
+    <section class="col">
+      <div class="card">
+        <h2>1. Upload CSV</h2>
+        <label class="dropzone" id="dropzone" for="file-input">
+          <input type="file" id="file-input" accept=".csv,text/csv" hidden />
+          <div class="dz-icon">⬆</div>
+          <div id="dz-text"><strong>Drop a CSV here</strong> or click to browse</div>
+          <div class="hint">Columns: <code>name,address,phone</code> (phone optional) · max <span id="max-rows">20</span> rows</div>
+        </label>
+        <div class="row-actions">
+          <button class="btn secondary" id="btn-validate" disabled>Validate</button>
+          <button class="btn primary" id="btn-process" disabled>Process batch</button>
+          <a class="btn ghost" href="/static/sample.csv" download>Sample CSV</a>
+        </div>
+      </div>
+
+      <div class="card hidden" id="validation-card">
+        <h2>2. Validation</h2>
+        <div id="validation-summary" class="summary"></div>
+        <ul id="validation-issues" class="issues"></ul>
+        <div class="table-wrap"><table id="preview-table"><thead><tr><th>Row</th><th>Name</th><th>Address</th><th>Phone</th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>History</h2>
+          <button class="btn ghost small" id="btn-refresh">Refresh</button>
+        </div>
+        <ul id="history" class="history"><li class="muted">No batches yet</li></ul>
+      </div>
+    </section>
+
+    <section class="col wide">
+      <div class="card" id="job-card">
+        <div class="card-head">
+          <h2>3. Processing</h2>
+          <span class="badge" id="job-status">idle</span>
+        </div>
+        <div id="job-empty" class="muted">Upload and process a CSV to see live progress here.</div>
+        <div id="job-body" class="hidden">
+          <div class="batch-id">Batch <code id="job-batch"></code> <span class="conn" id="conn"></span></div>
+          <div class="progress"><div class="bar" id="bar"></div></div>
+          <div class="stats">
+            <div><span id="st-total">0</span><label>Total</label></div>
+            <div class="ok"><span id="st-ok">0</span><label>Created</label></div>
+            <div class="bad"><span id="st-fail">0</span><label>Failed</label></div>
+            <div><span id="st-time">0s</span><label>Time</label></div>
+            <div><span id="st-active">No</span><label>Activated</label></div>
+          </div>
+          <div class="alert hidden" id="job-error"></div>
+          <div class="row-actions">
+            <button class="btn primary hidden" id="btn-resume">Resume failed rows</button>
+            <button class="btn danger hidden" id="btn-rollback">Roll back batch</button>
+            <button class="btn ghost" id="btn-upstream">Verify upstream</button>
+            <button class="btn ghost" id="btn-json">Raw JSON</button>
+          </div>
+          <div class="table-wrap">
+            <table id="rows-table">
+              <thead><tr><th>Row</th><th>Name</th><th>Hospital ID</th><th>Status</th><th>Attempts</th><th>Error</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <pre class="json hidden" id="json"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

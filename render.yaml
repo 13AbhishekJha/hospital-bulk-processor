@@ -1,0 +1,25 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# In Render: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: hospital-bulk-processor
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /docs
+    autoDeploy: true
+    # Job state is in memory, so keep exactly one instance.
+    numInstances: 1
+    envVars:
+      - key: HOSPITAL_API_BASE_URL
+        value: https://hospital-directory.onrender.com
+      - key: BULK_MAX_CONCURRENCY
+        value: "10"
+      - key: BULK_MAX_ROWS
+        value: "20"
+      - key: HTTP_TIMEOUT_SECONDS
+        value: "60"
+      # true = load demo batches on every start. Free instances restart after
+      # sleeping, which would add demo hospitals upstream each time, so it's off.
+      - key: SEED_DEMO_DATA
+        value: "false"

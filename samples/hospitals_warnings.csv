@@ -1,0 +1,4 @@
+name,address,phone,notes
+Warning Test Hospital,1 Alert St,call front desk,extra column is ignored
+Duplicate Clinic,2 Copy Rd,555-2000,
+Duplicate Clinic,2 Copy Rd,555-2000,

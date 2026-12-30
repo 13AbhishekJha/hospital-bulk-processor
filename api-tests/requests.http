@@ -1,0 +1,64 @@
+### Hospital Bulk Processor - REST Client file
+### Works with the VS Code "REST Client" extension or JetBrains HTTP Client.
+### Run requests top to bottom; batch ids are captured automatically.
+
+@baseUrl = http://localhost:8000
+
+### Health
+GET {{baseUrl}}/health
+
+### Seed demo data (completed, partially_failed, rolled_back batches)
+# @name seed
+POST {{baseUrl}}/dev/seed
+
+### Validate a CSV (no upstream calls)
+POST {{baseUrl}}/hospitals/bulk/validate
+Content-Type: multipart/form-data; boundary=B
+
+--B
+Content-Disposition: form-data; name="file"; filename="hospitals_invalid.csv"
+Content-Type: text/csv
+
+< ../samples/hospitals_invalid.csv
+--B--
+
+### Bulk create (sync)
+# @name bulk
+POST {{baseUrl}}/hospitals/bulk
+Content-Type: multipart/form-data; boundary=B
+
+--B
+Content-Disposition: form-data; name="file"; filename="hospitals_demo_network.csv"
+Content-Type: text/csv
+
+< ../samples/hospitals_demo_network.csv
+--B--
+
+### Bulk create (async -> 202)
+POST {{baseUrl}}/hospitals/bulk?async=true
+Content-Type: multipart/form-data; boundary=B
+
+--B
+Content-Disposition: form-data; name="file"; filename="hospitals_20.csv"
+Content-Type: text/csv
+
+< ../samples/hospitals_20.csv
+--B--
+
+### List jobs
+GET {{baseUrl}}/hospitals/bulk
+
+### Job status / progress
+GET {{baseUrl}}/hospitals/bulk/{{bulk.response.body.batch_id}}
+
+### What the Directory API holds for this batch
+GET {{baseUrl}}/hospitals/bulk/{{bulk.response.body.batch_id}}/upstream
+
+### Search the Directory API
+GET {{baseUrl}}/hospitals/directory?search=demo&limit=50
+
+### Resume the seeded partially-failed batch
+POST {{baseUrl}}/hospitals/bulk/{{seed.response.body.partially_failed.batch_id}}/resume
+
+### Roll back the sync batch
+DELETE {{baseUrl}}/hospitals/bulk/{{bulk.response.body.batch_id}}

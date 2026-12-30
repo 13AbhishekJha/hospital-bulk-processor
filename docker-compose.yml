@@ -1,0 +1,24 @@
+services:
+  bulk-processor:
+    build: .
+    image: hospital-bulk-processor:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOSPITAL_API_BASE_URL: ${HOSPITAL_API_BASE_URL:-https://hospital-directory.onrender.com}
+      BULK_MAX_CONCURRENCY: ${BULK_MAX_CONCURRENCY:-10}
+    restart: unless-stopped
+
+  tests:
+    profiles: ["test"]
+    build: .
+    command: sh -c "pip install -q -r requirements-dev.txt && pytest -q"
+    user: root
+    volumes:
+      - ./tests:/app/tests
+      - ./requirements-dev.txt:/app/requirements-dev.txt
+      - ./requirements.txt:/app/requirements.txt
+      - ./pytest.ini:/app/pytest.ini
