@@ -37,7 +37,7 @@ echo "     valid=$(echo "$BODY" | json 'd["valid"]') rows=$(echo "$BODY" | json 
 call POST /hospitals/bulk/validate -F "file=@$S/hospitals_invalid.csv"; check "validate: row errors" 200 "$CODE"
 echo "     errors=$(echo "$BODY" | json 'len(d["errors"])') warnings=$(echo "$BODY" | json 'len(d["warnings"])')"
 call POST /hospitals/bulk/validate -F "file=@$S/hospitals_missing_column.csv"; check "validate: missing column" 200 "$CODE"
-call POST /hospitals/bulk/validate -F "file=@$DIR/README.md";            check "validate: wrong file type -> 415" 415 "$CODE"
+call POST /hospitals/bulk/validate -F "file=@$S/not_a_csv.txt";         check "validate: wrong file type -> 415" 415 "$CODE"
 
 echo "== Bulk create"
 call POST /hospitals/bulk -F "file=@$S/hospitals_demo_network.csv";  check "bulk (sync)" 200 "$CODE"
