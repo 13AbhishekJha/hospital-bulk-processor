@@ -19,7 +19,8 @@ services:
         value: "20"
       - key: HTTP_TIMEOUT_SECONDS
         value: "60"
-      # true = load demo batches on every start. Free instances restart after
-      # sleeping, which would add demo hospitals upstream each time, so it's off.
+      # Load demo batches on start. Free instances restart after sleeping, which
+      # wipes the in-memory job store; the seeder rebuilds the demo jobs from the
+      # hospitals already in the Directory API, so restarts add no duplicates.
       - key: SEED_DEMO_DATA
-        value: "false"
+        value: "true"

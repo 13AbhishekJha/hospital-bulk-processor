@@ -5,6 +5,14 @@ A FastAPI service (plus a web UI) that takes a CSV of hospitals and loads it int
 **batch**: every hospital is created with the same `creation_batch_id` (inactive), and once
 **all** of them are created, the batch is activated in one call.
 
+| | |
+|---|---|
+| **Live app (UI)** | <https://hospital-bulk-processor-4tu8.onrender.com/> |
+| **Swagger / API docs** | <https://hospital-bulk-processor-4tu8.onrender.com/docs> |
+| **Source** | <https://github.com/13AbhishekJha/hospital-bulk-processor> |
+
+> Hosted on Render's free plan: the first request after ~15 min idle can take 30–60 s while it wakes up.
+
 ---
 
 ## ✅ Implementation status
@@ -21,6 +29,7 @@ A FastAPI service (plus a web UI) that takes a CSV of hospitals and loads it int
 | Max 20 hospitals per CSV | ✅ (configurable `BULK_MAX_ROWS`) | `csv_parser.py` |
 | Python 3.8+, FastAPI, in-memory storage | ✅ | — |
 | Web UI | ✅ | `app/static/`, served at `/` |
+| Deployed online (Render) | ✅ | `render.yaml`, live URL above |
 | Dockerfile + docker-compose.yml | ✅ | repo root |
 
 ### ⭐ Bonus / optional tasks — all implemented
@@ -31,7 +40,7 @@ A FastAPI service (plus a web UI) that takes a CSV of hospitals and loads it int
 | **Progress tracking** | Two channels: a **WebSocket** `WS /ws/bulk/{batch_id}` pushes a full job snapshot on every row state change (`started`, `progress`, `activating`, `finished`, `resumed`, `rolled_back`, plus heartbeats); **polling** `GET /hospitals/bulk/{batch_id}` returns the same snapshot with `progress.percent`. The UI uses the WebSocket and falls back to polling automatically. |
 | **Resume capability** | `POST /hospitals/bulk/{batch_id}/resume` retries **only the failed rows** under the **same batch id**, then activates. Before retrying it **reconciles** with `GET /hospitals/batch/{id}`, so a create that succeeded upstream but whose response was lost (timeout) is adopted instead of duplicated. It also handles "all rows created but activation failed" (just re-activates). Plus **rollback**: `DELETE /hospitals/bulk/{batch_id}` deletes the whole batch upstream. |
 | **CSV validation** | `POST /hospitals/bulk/validate` validates without creating anything and returns `errors`, `warnings` and a `preview`. Checks: file type and size, UTF‑8 (BOM ok), empty file, header present (case/space-insensitive; header-less files are read as `name,address,phone`), required columns, required values per row, field length, row limit. Warnings: duplicates within the file, unknown columns, unusual phone formats. `POST /hospitals/bulk` runs the same validation and rejects with `422` + row-level details **before** any upstream call. |
-| **Comprehensive testing** | **56 tests** (+1 opt-in live E2E) plus a 19-check curl smoke script: CSV parser unit tests; processor unit tests (happy path, partial failure, total failure, resume, lost-response reconciliation, activation failure, rollback, bounded concurrency, progress events, eviction); HTTP client tests with `respx` (retry/backoff, no retry on 4xx, error detail extraction); API integration tests (sync/async, polling, WebSocket, 404/409/413/415/422); and a live end-to-end test against the real API that cleans up after itself. |
+| **Comprehensive testing** | **60 tests** (+1 opt-in live E2E) plus a 19-check curl smoke script: CSV parser unit tests; processor unit tests (happy path, partial failure, total failure, resume, lost-response reconciliation, activation failure, rollback, bounded concurrency, progress events, eviction); HTTP client tests with `respx` (retry/backoff, no retry on 4xx, error detail extraction); API integration tests (sync/async, polling, WebSocket, 404/409/413/415/422); and a live end-to-end test against the real API that cleans up after itself. |
 | **Dockerization** | `Dockerfile` (slim, non-root user, healthcheck) and `docker-compose.yml` (app service + a `test` profile that runs the suite in a container). |
 
 ---
@@ -66,11 +75,11 @@ docker compose --profile test run --rm tests    # run the test suite in a contai
 2. In the Render dashboard: **New → Blueprint**, connect the repo. Render reads `render.yaml`
    and builds the `Dockerfile` (free plan, 1 instance, health check `/docs`).
    (Or **New → Web Service → Docker** with the same settings.)
-3. Open `https://<service-name>.onrender.com`. Optionally `POST /dev/seed` once to load demo data.
+3. Open `https://<service-name>.onrender.com`. Demo data is loaded automatically at startup.
 
 Notes: Render injects `PORT` (the container honours it). WebSockets work on Render. Free
-instances sleep after ~15 min idle and in-memory job history is lost on restart; hospitals in
-the Directory API are kept.
+instances sleep after ~15 min idle; job history is in memory, so on restart the demo jobs are
+rebuilt from the Directory API (other jobs are lost; their hospitals stay upstream).
 
 ### Tests
 
@@ -85,7 +94,7 @@ RUN_LIVE_TESTS=1 pytest tests/test_live_e2e.py -v    # real API; cleans up via r
 
 ### Seed demo data
 
-Start with demo data already loaded:
+The deployed app starts with demo data (`SEED_DEMO_DATA=true` in `render.yaml`). Locally:
 
 ```bash
 SEED_DEMO_DATA=true uvicorn app.main:app --port 8000
@@ -98,8 +107,17 @@ and in the Hospital Directory API:
 | Demo batch | Hospitals | Resulting state | Use it to try |
 |---|---|---|---|
 | `demo_completed.csv` | 6 | `completed`, all active | job details, **Verify upstream** |
+| `demo_austin_network.csv` | 8 (quoted addresses, missing phones) | `completed`, all active | a larger successful batch |
+| `demo_recovered_after_resume.csv` | 4 (1 failed on the first pass) | `completed` after one **resume** (`resume_count: 1`) | what a recovered batch looks like |
 | `demo_partial_failure.csv` | 4 (1 fails with a simulated 503) | `partially_failed`, batch inactive | **Resume** → `completed` |
 | `demo_rolled_back.csv` | 3 | `rolled_back`, deleted upstream | rollback |
+
+**Surviving restarts.** Job history is in memory, so it's wiped whenever the app restarts
+(Render free instances restart after sleeping). On startup the seeder therefore first reads the
+Directory API, finds the demo batches that already exist there, and **rebuilds the jobs from
+them** (same batch ids, statuses taken from upstream). It only creates the batches that are
+missing, so restarts don't pile up duplicate hospitals. `POST /dev/seed?reuse=true` does the
+same on demand; plain `POST /dev/seed` always creates new batches.
 
 All demo hospitals are named `Demo …`, so `GET /hospitals/directory?search=demo` finds them.
 
@@ -120,7 +138,7 @@ All demo hospitals are named `Demo …`, so `GET /hospitals/directory?search=dem
 
 | Tool | File | How |
 |---|---|---|
-| curl (scripted) | `api-tests/smoke.sh` | `./api-tests/smoke.sh` calls every endpoint and checks the status codes (19 checks). `CLEANUP=1` also rolls back the batches it created; `BASE_URL=...` targets another host. |
+| curl (scripted) | `api-tests/smoke.sh` | `./api-tests/smoke.sh` calls every endpoint and checks the status codes (19 checks, +3 with `CLEANUP=1`). `CLEANUP=1` also rolls back the batches it created; `BASE_URL=...` targets another host. |
 | Postman | `api-tests/hospital-bulk-processor.postman_collection.json` | Import it. Set Postman's *Settings → General → Working directory* to this repo so the CSV uploads resolve. Run **0. Setup → Seed demo data** first; batch ids are saved to collection variables automatically. |
 | VS Code REST Client / JetBrains | `api-tests/requests.http` | Open it and click *Send Request* on each block, top to bottom. |
 | Browser | Swagger UI | <http://localhost:8000/docs>: every endpoint has a *Try it out* button with a file picker. |
@@ -157,7 +175,7 @@ curl "http://localhost:8000/hospitals/directory?search=demo"
 | `GET` | `/hospitals/bulk/{batch_id}/upstream` | What the Directory API holds for this batch |
 | `WS` | `/ws/bulk/{batch_id}` | Real-time progress stream |
 | `GET` | `/hospitals/directory` | Proxy of the Directory API's `GET /hospitals/` (`?search=`, `?active=`, `?limit=`) |
-| `POST` | `/dev/seed` | Load demo batches (see *Demo data & API testing*) |
+| `POST` | `/dev/seed` | Load demo batches (`?reuse=true` rebuilds from upstream; see *Demo data & API testing*) |
 | `GET` | `/health` | Liveness + upstream reachability |
 
 ### Example
@@ -257,7 +275,7 @@ are env-configurable.
 | `BULK_MAX_ROWS` | `20` | Max hospitals per CSV |
 | `BULK_MAX_UPLOAD_BYTES` | `1048576` | Max upload size |
 | `BULK_MAX_JOBS` | `500` | Finished jobs kept in memory |
-| `SEED_DEMO_DATA` | `false` | Load demo batches at startup |
+| `SEED_DEMO_DATA` | `false` (`true` on Render) | Load demo batches at startup, rebuilding them from upstream when they already exist |
 
 ## Project layout
 

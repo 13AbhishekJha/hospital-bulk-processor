@@ -172,10 +172,16 @@ async def directory(
 @router.post(
     "/dev/seed",
     tags=["dev"],
-    summary="Seed demo batches (completed, partially_failed -> try resume, rolled_back)",
+    summary="Seed demo batches (3 completed, 1 partially_failed -> try resume, 1 rolled_back)",
 )
-async def seed(request: Request):
-    return await seed_demo_data(_processor(request))
+async def seed(
+    request: Request,
+    reuse: bool = Query(
+        False,
+        description="Rebuild jobs from demo batches already in the Directory API instead of creating new ones",
+    ),
+):
+    return await seed_demo_data(_processor(request), reuse_existing=reuse)
 
 
 @router.websocket("/ws/bulk/{batch_id}")

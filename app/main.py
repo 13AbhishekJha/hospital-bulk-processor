@@ -32,8 +32,9 @@ def create_app(settings: Optional[Settings] = None, client: Optional[HospitalAPI
         app.state.processor = BulkProcessor(api_client, store, settings)
         seed_task = None
         if settings.seed_demo_data:
-            # Background so a slow/cold upstream never blocks startup.
-            seed_task = asyncio.create_task(seed_demo_data(app.state.processor))
+            # Background so a slow/cold upstream never blocks startup. Rebuilds demo jobs
+            # from hospitals already in the Directory API, so restarts add no duplicates.
+            seed_task = asyncio.create_task(seed_demo_data(app.state.processor, reuse_existing=True))
         yield
         if seed_task and not seed_task.done():
             seed_task.cancel()
